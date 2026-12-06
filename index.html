@@ -185,7 +185,6 @@ const LEAGUE_URL='https://script.google.com/macros/s/AKfycbzW-5bkJwBnCAPq9IzyZtg
 const NICKS=['Steve',...['Alex','Ari','Axel','Claire','Constantin','Dawn','Efe','Garrett','General Chungus','George','Henry','Herobrine','Jesse','Kai','Leonard','Lukas','Makena','Malgosha','Natalie','Noor','Olivia','Paul','Petra','Richard','Ryan','Sunny','Zuri'].sort((a,b)=>a.localeCompare(b))];
 const BOARD_NAMES={easy:'Easy speed 10',normal:'Normal',hard:'Hard'};
 let nick='Steve',boards=null,nickHi=0,nickShown=[];
-try{const n=localStorage.getItem('btt-nick');if(NICKS.includes(n))nick=n}catch(e){}
 const BW={tree:3,house:6,farm:6,tower:3,well:3,lamp:1,stall:4};
 
 let S={mode:'menu',lv:'normal',light:1},muted=false,ac=null,best={},easySpd=10;
@@ -466,7 +465,7 @@ function nickHTML(){return `<div class="nick"><button type="button" id="nickBtn"
 function nickFilter(){const q=$('nickQ').value.trim().toLowerCase();nickShown=q?[...NICKS.filter(n=>n.toLowerCase().startsWith(q)),...NICKS.filter(n=>!n.toLowerCase().startsWith(q)&&n.toLowerCase().includes(q))]:NICKS.slice();nickHi=Math.max(0,nickShown.indexOf(nick));if(q)nickHi=0;nickRender()}
 function nickRender(){const ul=$('nickList');ul.innerHTML=nickShown.length?nickShown.map((n,i)=>`<li role="option" aria-selected="${n===nick}" data-nick="${esc(n)}" class="${i===nickHi?'on':''}${n===nick?' sel':''}${n==='Steve'&&i===0&&nickShown.length>1?' top':''}">${esc(n)}</li>`).join(''):'<li class="none">No player with that name</li>';const on=ul.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'})}
 function nickOpen(open){const p=$('nickPop');if(!p)return;p.hidden=!open;$('nickBtn').setAttribute('aria-expanded',String(open));if(open){$('nickQ').value='';nickFilter();$('nickQ').focus()}}
-function nickPick(n){if(!NICKS.includes(n))return;nick=n;try{localStorage.setItem('btt-nick',n)}catch(e){}$('nickV').textContent=n;nickOpen(false);$('nickBtn').focus();renderLeague()}
+function nickPick(n){if(!NICKS.includes(n))return;nick=n;$('nickV').textContent=n;nickOpen(false);$('nickBtn').focus();renderLeague()}
 function renderLeague(){
  for(const l of ['easy','normal','hard']){
   const rows=(boards&&Array.isArray(boards[l]))?boards[l]:[];
