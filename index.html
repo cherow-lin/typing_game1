@@ -47,6 +47,18 @@ button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
 .spd input{width:min(220px,50vw);height:32px;accent-color:#14b866}
 .spd b{min-width:2ch;font-size:24px;color:#7ef0b0}
 .panel small{display:block;margin-top:10px;color:#c9d2e8}
+.nick{margin:4px auto 14px;max-width:340px}
+#nickBtn{width:100%;background:#7ef0b0;border-color:#0e7a43;box-shadow:0 4px 0 #0e7a43}
+#nickPop{margin-top:10px;background:#fffdf6;color:#1d2416;border-radius:8px;border:3px solid #f0c060;text-align:left;overflow:hidden}
+#nickPop[hidden]{display:none}
+#nickQ{width:100%;font:700 16px Nunito,sans-serif;padding:10px 12px;border:0;border-bottom:2px solid #e3d6b5;outline:none;background:#fff;color:#1d2416}
+#nickList{list-style:none;margin:0;padding:4px 0;max-height:210px;overflow:auto}
+#nickList li{padding:8px 12px;cursor:pointer;font-weight:700}
+#nickList li.on{background:#ffe08a}
+#nickList li.sel::after{content:" \2713";color:#0e7a43}
+#nickList li.top{border-bottom:2px solid #e3d6b5}
+#nickList li.none{color:#777;cursor:default;font-weight:600}
+.lgmsg{font-weight:700;color:#7ef0b0;min-height:1.5em}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:12px 0 16px}
 .stats div{background:rgba(255,255,255,.08);border-radius:6px;padding:8px 4px}
 .stats b{display:block;font:700 26px "Pixelify Sans",monospace;color:#7ef0b0}
@@ -86,6 +98,31 @@ button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
   <p class="lbl" id="cLbl">Pick a level to start</p>
   <div class="txt" id="cTxt"><span class="r">Your words will appear here.</span></div>
   <p class="hint" id="cHint">Walls give your town an extra heart. Towers slow the mobs down.</p>
+</section>
+<style>
+.league{margin-top:26px}
+.league h2{font:700 clamp(24px,3.6vw,32px)/1.1 "Pixelify Sans",monospace;margin:0 0 4px}
+#lgStatus{color:var(--mute);margin:0}
+.lgGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:12px}
+.lgBox{background:var(--card);border:3px solid var(--woodd);border-radius:10px;padding:12px 14px;box-shadow:0 5px 0 var(--woodd)}
+.lgBox h3{margin:0 0 6px;font:700 19px "Pixelify Sans",monospace;color:var(--wood)}
+.lgBox ol{margin:0;padding:0;list-style:none}
+.lgBox li{display:grid;grid-template-columns:2.2ch minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px dashed color-mix(in srgb,var(--mute) 45%,transparent);font-weight:700}
+.lgBox li:first-child{border-top:0}
+.lgBox .n{color:var(--mute);text-align:right}
+.lgBox .s{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lgBox .s small{color:var(--mute);font-weight:600;font-size:13px}
+.lgBox li.me{color:var(--em)}
+.lgBox .empty{grid-column:1/-1;color:var(--mute);font-weight:600}
+</style>
+<section class="league" aria-live="polite">
+  <h2 class="px">League board</h2>
+  <p id="lgStatus">Loading the league…</p>
+  <div class="lgGrid">
+    <div class="lgBox"><h3>Easy · speed 10</h3><ol id="lg-easy"></ol></div>
+    <div class="lgBox"><h3>Normal</h3><ol id="lg-normal"></ol></div>
+    <div class="lgBox"><h3>Hard</h3><ol id="lg-hard"></ol></div>
+  </div>
 </section>
 </main>
 
@@ -143,6 +180,12 @@ const MOBLOOK=w=>{
  if(/creeper/.test(w))return{sh:'man',c:'#4f9e45',h:'#5fb352',e:'#10240c'};
  if(/witch|evoker|vindicator|pillager/.test(w))return{sh:'man',c:w==='witch'?'#5b3a7a':'#4e5252',h:'#b8a088',e:'#1d3a1d'};
  return{sh:'big',c:'#5a5048',e:'#300'};};
+/* League board: paste the Google Apps Script web app address (ending in /exec) between the quotes */
+const LEAGUE_URL='https://script.google.com/macros/s/AKfycbzW-5bkJwBnCAPq9IzyZtgKbqujq-BazJm8mckU8ktJ9nR1JcjxfjSmdjii-EK8npwEww/exec';
+const NICKS=['Steve',...['Alex','Ari','Axel','Claire','Constantin','Dawn','Efe','Garrett','General Chungus','George','Henry','Herobrine','Jesse','Kai','Leonard','Lukas','Makena','Malgosha','Natalie','Noor','Olivia','Paul','Petra','Richard','Ryan','Sunny','Zuri'].sort((a,b)=>a.localeCompare(b))];
+const BOARD_NAMES={easy:'Easy speed 10',normal:'Normal',hard:'Hard'};
+let nick='Steve',boards=null,nickHi=0,nickShown=[];
+try{const n=localStorage.getItem('btt-nick');if(NICKS.includes(n))nick=n}catch(e){}
 const BW={tree:3,house:6,farm:6,tower:3,well:3,lamp:1,stall:4};
 
 let S={mode:'menu',lv:'normal',light:1},muted=false,ac=null,best={},easySpd=10;
@@ -231,13 +274,16 @@ function end(won){
  S.mode='end';S.mobs=[];if(won)S.score+=S.hearts*20;
  const mins=Math.max(S.elapsed/60,.1),wpm=Math.round(S.ok/5/mins),acc=S.ok+S.err?Math.round(100*S.ok/(S.ok+S.err)):100;
  const bk=bkey(),prev=best[bk]||0,isBest=S.score>prev;if(isBest){best[bk]=S.score;try{localStorage.setItem('btt-best',JSON.stringify(best))}catch(e){}}
+ const eligible=S.lv!=='easy'||S.spd===10,score0=S.score<=0;
  ov.hidden=false;
  ov.innerHTML=`<div class="panel"><h2>${won?'Your town survived!':'The mobs broke in!'}</h2>
  <p>${won?'Three days built, three nights defended.':'Build more walls next time for extra hearts.'}${isBest?' <b style="color:#ffe08a">New best score!</b>':''}</p>
  <div class="stats"><div><b>${S.score}</b><span>emeralds</span></div><div><b>${wpm}</b><span>words / min</span></div><div><b>${acc}%</b><span>accuracy</span></div><div><b>${S.built.length+S.walls}</b><span>things built</span></div><div><b>${S.kills}</b><span>mobs stopped</span></div></div>
+ <p>Playing as <b>${esc(nick)}</b></p><p class="lgmsg" id="lgSend">${score0?'':!LEAGUE_URL?'':eligible?'Sending your score to the league…':'Only Easy at speed 10 counts for the league board.'}</p>
  <div class="row"><button type="button" data-go="${S.lv}">Play again</button><button type="button" data-menu="1">Change level</button></div>
  <small>Best on ${LV[S.lv].name}${S.lv==='easy'?' at speed '+S.spd:''}: ${best[bk]||0} emeralds</small></div>`;
  card();
+ if(eligible&&!score0&&LEAGUE_URL)submitLeague({name:nick,level:S.lv,speed:S.spd,score:S.score,wpm,acc});
 }
 function menu(){
  S={mode:'menu',lv:S.lv||'normal',light:1,built:['tree','house','farm','tower','lamp','stall'],mobs:[],fx:[],walls:1};
@@ -246,6 +292,7 @@ function menu(){
  <ul><li><b>Day:</b> type the words to build houses, farms, towers and walls.</li>
  <li><b>Night:</b> mobs walk in from the right. Type a mob's name to fire an arrow at it.</li>
  <li>If a mob reaches your town you lose a heart. Walls add hearts and towers slow the mobs.</li></ul>
+ ${nickHTML()}
  <div class="row"><button type="button" data-go="easy">Easy</button><button type="button" data-go="normal">Normal</button><button type="button" data-go="hard">Hard</button></div>
  <div class="spd"><label for="spd">Easy speed</label><input type="range" id="spd" min="1" max="10" step="1" value="${easySpd}"><b id="spdV">${easySpd}</b></div>
  <small>Speed 1 is the slowest mobs, 10 is the fastest. It only changes Easy.<br>Easy: short words, capitals don't matter. Normal: words, then phrases, then sentences. Hard: long sentences and fast mobs.<br>Best: <span id="bE">Easy (speed ${easySpd}) ${best['easy-'+easySpd]||0}</span> · Normal ${best.normal||0} · Hard ${best.hard||0}</small></div>`;
@@ -398,15 +445,48 @@ kb.addEventListener('keydown',e=>{
 });
 kb.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==kb)pause(true)},120)});
 fig.addEventListener('click',e=>{
+ if(e.target.closest('#nickBtn'))return nickOpen($('nickPop').hidden);
+ const li=e.target.closest('[data-nick]');if(li)return nickPick(li.dataset.nick);
+ if(e.target.closest('#nickPop'))return;
  const go=e.target.closest('[data-go]'),mn=e.target.closest('[data-menu]'),rs=e.target.closest('[data-resume]');
  if(go)return start(go.dataset.go);if(mn)return menu();if(rs)return pause(false);
  if(S.mode==='play')kb.focus();
 });
-ov.addEventListener('input',e=>{if(e.target.id!=='spd')return;easySpd=+e.target.value;$('spdV').textContent=easySpd;$('bE').textContent=`Easy (speed ${easySpd}) ${best['easy-'+easySpd]||0}`;try{localStorage.setItem('btt-speed',easySpd)}catch(_){}});
+ov.addEventListener('input',e=>{if(e.target.id==='nickQ')return nickFilter();if(e.target.id!=='spd')return;easySpd=+e.target.value;$('spdV').textContent=easySpd;$('bE').textContent=`Easy (speed ${easySpd}) ${best['easy-'+easySpd]||0}`;try{localStorage.setItem('btt-speed',easySpd)}catch(_){}});
 $('bPause').addEventListener('click',()=>S.mode==='pause'?pause(false):pause(true));
 $('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').textContent=muted?'Sound off':'Sound on';if(S.mode==='play')kb.focus()});
 
-resize();menu();requestAnimationFrame(loop);
+ov.addEventListener('keydown',e=>{
+ if(e.target.id!=='nickQ')return;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!nickShown.length)return;nickHi=(nickHi+(e.key==='ArrowDown'?1:-1)+nickShown.length)%nickShown.length;nickRender()}
+ else if(e.key==='Enter'){e.preventDefault();if(nickShown[nickHi])nickPick(nickShown[nickHi])}
+ else if(e.key==='Escape'){e.preventDefault();nickOpen(false);$('nickBtn').focus()}
+});
+function nickHTML(){return `<div class="nick"><button type="button" id="nickBtn" aria-expanded="false" aria-controls="nickPop">Choose your Nickname: <b id="nickV">${esc(nick)}</b></button><div id="nickPop" hidden><input id="nickQ" placeholder="Type to find your name…" autocomplete="off" aria-label="Find a nickname"><ul id="nickList" role="listbox"></ul></div></div>`}
+function nickFilter(){const q=$('nickQ').value.trim().toLowerCase();nickShown=q?[...NICKS.filter(n=>n.toLowerCase().startsWith(q)),...NICKS.filter(n=>!n.toLowerCase().startsWith(q)&&n.toLowerCase().includes(q))]:NICKS.slice();nickHi=Math.max(0,nickShown.indexOf(nick));if(q)nickHi=0;nickRender()}
+function nickRender(){const ul=$('nickList');ul.innerHTML=nickShown.length?nickShown.map((n,i)=>`<li role="option" aria-selected="${n===nick}" data-nick="${esc(n)}" class="${i===nickHi?'on':''}${n===nick?' sel':''}${n==='Steve'&&i===0&&nickShown.length>1?' top':''}">${esc(n)}</li>`).join(''):'<li class="none">No player with that name</li>';const on=ul.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'})}
+function nickOpen(open){const p=$('nickPop');if(!p)return;p.hidden=!open;$('nickBtn').setAttribute('aria-expanded',String(open));if(open){$('nickQ').value='';nickFilter();$('nickQ').focus()}}
+function nickPick(n){if(!NICKS.includes(n))return;nick=n;try{localStorage.setItem('btt-nick',n)}catch(e){}$('nickV').textContent=n;nickOpen(false);$('nickBtn').focus();renderLeague()}
+function renderLeague(){
+ for(const l of ['easy','normal','hard']){
+  const rows=(boards&&Array.isArray(boards[l]))?boards[l]:[];
+  $('lg-'+l).innerHTML=rows.length?rows.map((r,i)=>`<li class="${r.name===nick?'me':''}"><span class="n">${i+1}</span><span>${esc(String(r.name))}</span><span class="s">${Number(r.score)||0} <small>· ${Number(r.wpm)||0} wpm</small></span></li>`).join(''):'<li><span class="empty">No scores yet</span></li>';
+ }
+}
+function loadLeague(){
+ if(!LEAGUE_URL){$('lgStatus').textContent='The league board isn\'t connected yet.';renderLeague();return}
+ fetch(LEAGUE_URL).then(r=>r.json()).then(d=>{if(!d.ok)throw 0;boards=d.boards;$('lgStatus').textContent='Top 10 players on each level. Your nickname is shown in green.';renderLeague()})
+ .catch(()=>{$('lgStatus').textContent='Couldn\'t reach the league board right now. Try refreshing the page.';renderLeague()});
+}
+function submitLeague(rec){
+ const say=t=>{const e=$('lgSend');if(e)e.textContent=t};
+ fetch(LEAGUE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rec)})
+ .then(r=>r.json()).then(d=>{if(!d.ok)throw 0;boards=d.boards;renderLeague();
+  const list=boards[rec.level]||[],i=list.findIndex(r=>r.name===rec.name);
+  say(i<0?'Score saved. Keep practising to reach the top 10!':`${rec.name} is number ${i+1} on the ${BOARD_NAMES[rec.level]} league!`)})
+ .catch(()=>say('Couldn\'t send the score to the league this time.'));
+}
+resize();menu();loadLeague();requestAnimationFrame(loop);
 }
 </script>
 </body>
